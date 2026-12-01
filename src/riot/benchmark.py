@@ -250,14 +250,14 @@ def my_timelines(conn, client: RiotClient, limit: int = 0) -> int:
 
 
 def cmd_timelines(args) -> None:
-    my_timelines(sqlite3.connect(ME_DB), RiotClient(wait_for_new_key=True), args.limit)
+    my_timelines(sqlite3.connect(ME_DB, timeout=60), RiotClient(wait_for_new_key=True), args.limit)
 
 
 def backfill_curves(client: RiotClient, limit: int = 0, sample: bool = True, conn=None) -> None:
     """타임라인 원본이 없는 판을 다시 받아 원본과 5분마다 숫자를 둔다. 내 판(me.db) 다음 표본(benchmark.db). 끊겨도 이어 받는다.
     내 기록 갱신은 sample=False로 내 판만 — 처음 한 번만 예전 판 수만큼 요청하고, 그 뒤로는 새 판에 같이 받아 0건이다."""
     jobs = []
-    me = conn or sqlite3.connect(ME_DB)
+    me = conn or sqlite3.connect(ME_DB, timeout=60)
     me.executescript(MY_SCHEMA)
     have = {r[0] for r in me.execute("SELECT match_id FROM my_timeline_raw")}
     jobs.append(("내 판", me, "my", [r[0] for r in me.execute(

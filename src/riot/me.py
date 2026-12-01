@@ -89,7 +89,10 @@ CREATE TABLE IF NOT EXISTS account (    -- 내 계정들
 
 def connect() -> sqlite3.Connection:
     DB.parent.mkdir(exist_ok=True)
-    conn = sqlite3.connect(DB)
+    # WAL so saving isn't blocked while the web app (My record / post-game feedback) is reading.
+    # With the old default (delete journal, 5 s wait) a commit could fail with "database is locked".
+    conn = sqlite3.connect(DB, timeout=60)
+    conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
     _migrate(conn)
     return conn

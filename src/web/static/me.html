@@ -761,13 +761,13 @@ function tierChart(series, mode, W){
   // 선
   series.forEach(ser => {
     const line = ser.pts.map(p => `${X(p.i).toFixed(1)},${Y(val(p)).toFixed(1)}`).join(" ");
-    if(single && ser.pts.length) s += `<polygon points="${X(1)},${H - B} ${line} ${X(ser.pts.length)},${H - B}" fill="var(${ser.color})" fill-opacity=".10"/>`;
-    s += `<polyline points="${line}" fill="none" stroke="var(${ser.color})" stroke-width="${single ? 2.2 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
-    if(ser.pts.length <= 60) ser.pts.forEach(p => s += `<circle cx="${X(p.i).toFixed(1)}" cy="${Y(val(p)).toFixed(1)}" r="2.6" fill="var(${ser.color})"/>`);
+    if(single && ser.pts.length) s += `<polygon points="${X(1)},${H - B} ${line} ${X(ser.pts.length)},${H - B}" fill="var(${ser.color})" fill-opacity=".07"/>`;
+    s += `<polyline points="${line}" fill="none" stroke="var(${ser.color})" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if(ser.pts.length <= 60) ser.pts.forEach(p => s += `<circle cx="${X(p.i).toFixed(1)}" cy="${Y(val(p)).toFixed(1)}" r="2" fill="var(${ser.color})"/>`);
     // 찍어 둔 진짜 랭크
     if(mode === "tier" && ser.snap && ser.snap.at){
       const p = ser.pts[ser.snap.at - 1];
-      s += `<circle cx="${X(p.i)}" cy="${Y(p.v)}" r="6" fill="var(--panel)" stroke="var(--text)" stroke-width="2"/>`;
+      s += `<circle cx="${X(p.i)}" cy="${Y(p.v)}" r="4.5" fill="var(--panel)" stroke="var(--text)" stroke-width="1.5"/>`;
     }
   });
   s += `<line class="tg-guide" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--dim)" stroke-width="1" visibility="hidden"/>`;
@@ -779,6 +779,7 @@ function renderTier(){
   const box = document.getElementById("tier");
   if(!box || !TG?.available) return;
   box.hidden = false;
+  if(!box._ro){ box._ro = true; tierRO.observe(box); }   // render() recreates the section — observe each one once
   const tally = (gs, key) => { const c = {}; gs.forEach(g => c[key(g)] = (c[key(g)] || 0) + 1);
     return Object.entries(c).sort((a, b) => b[1] - a[1]); };
   const accts = tally(TG.games, g => g.a);
@@ -814,7 +815,9 @@ function renderTier(){
       const last = ser.pts.at(-1), best = Math.max(...ser.pts.map(p => p.net));
       return `<span><i style="border-color:var(${ser.color})"></i>${L(`${seasonYear(ser.season)} 시즌`, `Season ${seasonYear(ser.season)}`)} · ${L(`${ser.pts.length}판`, `${ser.pts.length} games`)} · ${L("승률", "win rate")} ${pct(last ? last.wins / ser.pts.length * 100 : null)} · ${L("끝 순승리", "final net")} ${last.net > 0 ? "+" : ""}${last.net} (${L("최고", "peak")} ${best > 0 ? "+" : ""}${best})</span>`;
     }).join("")}${mode === "tier" ? `<span><i style="border:0;width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--text);vertical-align:-1px"></i>${L("찍어 둔 진짜 랭크", "Recorded rank")}</span>` : ""}</div>`;
-  const chart = tierChart(series, mode, Math.max(300, box.clientWidth - 28));
+  // Drawn in a hidden tab the width is 0, so it was drawn at 300 and stretched (thick line, huge labels) — redraw when shown (ResizeObserver below)
+  tierW = box.clientWidth;
+  const chart = tierChart(series, mode, Math.max(300, tierW - 28));
 
   box.innerHTML = `<h2>${L("티어 그래프", "Rank graph")}</h2>
     <div class="sub">${L("솔로랭크", "Solo/Duo")} · ${mode === "tier" ? L(`찍어 둔 랭크에서 판마다 이기면 +${TG.lpPerGame}LP, 지면 −${TG.lpPerGame}LP로 거슬러 간 <b>추정</b>입니다`, `An <b>estimate</b> worked back from your recorded rank at +${TG.lpPerGame} LP per win and −${TG.lpPerGame} LP per loss`) : single ? L("순승리 = 그 시즌 이긴 판 − 진 판", "Net wins = wins − losses that season") : L("시즌 첫 판부터 몇 판째인지로 맞춰 겹쳤습니다 · 순승리 = 이긴 판 − 진 판", "Seasons lined up by game number from each season's first game · net wins = wins − losses")}</div>
@@ -868,10 +871,11 @@ function renderTier(){
   hit.addEventListener("pointerleave", () => { tip.hidden = true; guide.setAttribute("visibility", "hidden"); });
 }
 let tierW = 0;
-addEventListener("resize", () => {            // 폭이 바뀌면 다시 그린다 (글자 크기를 지키려고)
-  const box = document.getElementById("tier");
-  if(!box || box.hidden || Math.abs(box.clientWidth - tierW) < 40) return;
-  tierW = box.clientWidth; renderTier();
+// Redraw when the width changes (keeps text and line size) — window resizes and a hidden tab becoming visible.
+const tierRO = new ResizeObserver(([e]) => {
+  const box = e.target;
+  if(box.hidden || !box.clientWidth || Math.abs(box.clientWidth - tierW) < 40) return;
+  renderTier();
 });
 
 // ---------------------------------------------------------------- 시간대별 격차 (맞은편과 CS · 골드 · 경험치, 5분마다)

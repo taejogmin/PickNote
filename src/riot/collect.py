@@ -17,7 +17,7 @@ import zlib
 
 from src.data.store import connect, counts
 from src.i18n import L
-from src.riot.client import RiotClient, StalePuuid
+from src.riot.client import Forbidden, RiotClient, StalePuuid
 
 TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM"]
 # 고티어는 실험용. `run --tiers apex`로만 모은다.
@@ -206,6 +206,9 @@ def scrape_ids(client: RiotClient, conn, limit: int, days: int, per_player: int,
             conn.execute("UPDATE seed_player SET scraped_at = ? WHERE scraped_at IS NULL", (int(time.time()),))
             conn.commit()
             return new_ids
+        except Forbidden as exc:              # only this player was blocked — count them as used and move on
+            print(L(f"\n  [건너뜀] {exc}", f"\n  [skipped] {exc}"), flush=True)
+            ids = []
         if ids:
             cur = conn.executemany(
                 "INSERT OR IGNORE INTO match_queue(match_id, tier) VALUES (?,?)",
@@ -338,7 +341,11 @@ def fetch_matches(client: RiotClient, conn, limit: int, tiers: list[str] = TIERS
 
     saved = dropped = 0
     for index, row in enumerate(pending, 1):
-        payload = client.match(row["match_id"])
+        try:
+            payload = client.match(row["match_id"])
+        except Forbidden as exc:              # only this match was blocked — drop it
+            print(L(f"\n  [건너뜀] {exc}", f"\n  [skipped] {exc}"), flush=True)
+            payload = None
         parsed = parse_match(payload, row["tier"]) if payload else None
         if parsed is None:
             conn.execute(

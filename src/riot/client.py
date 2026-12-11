@@ -56,6 +56,10 @@ class RateLimitError(RuntimeError):
     pass
 
 
+class Forbidden(RateLimitError):
+    """The key works but this one request got 401/403. Skip just that request."""
+
+
 class StalePuuid(RateLimitError):
     """다른 키로 받은 puuid. puuid는 키(앱)마다 다르게 암호화돼 키를 바꾸면 못 쓴다."""
 
@@ -185,6 +189,10 @@ class RiotClient:
                 time.sleep(delay)
                 continue
             if code in (401, 403):
+                # Check the key first. If it works, only this request is blocked — skip it.
+                # Before, any 403 was taken as an expired key and the collector waited for a new one for hours.
+                if not self._waiting_key and self._key_works():
+                    raise Forbidden(f"{code} — {url}")
                 if not self.wait_for_new_key:
                     raise SystemExit(L(
                         f"{code} 인증 실패. 개발용 키는 24시간마다 만료됩니다. 1_ApiKey.cmd 로 새 키를 넣어 주세요.",
@@ -203,6 +211,16 @@ class RiotClient:
             raise RateLimitError(f"예상 못 한 응답 {code}: {response.text[:200]}")
 
         raise RateLimitError(f"{retries}번 시도했지만 실패: {url}")
+
+    def _key_works(self) -> bool:
+        """Is the key itself alive? Checked with a server-status request that involves no account."""
+        try:
+            self._throttle()
+            self.request_count += 1
+            r = self.session.get("https://kr.api.riotgames.com/lol/status/v4/platform-data", timeout=15)
+            return r.status_code == 200
+        except requests.RequestException:
+            return False
 
     def _log(self, message: str) -> None:
         if self.verbose:

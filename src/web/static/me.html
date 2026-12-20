@@ -29,6 +29,8 @@
   header .back{margin-left:auto;border:1px solid var(--line);border-radius:7px;padding:5px 11px;
     color:var(--dim);font-size:13px;text-decoration:none;white-space:nowrap}
   header .back:hover{color:var(--text);border-color:var(--faint)}
+  header .bug{margin-left:8px;border:1px solid var(--line);border-radius:7px;padding:5px 11px;color:var(--dim);text-decoration:none;font-size:13px;white-space:nowrap}
+  header .bug:hover{color:var(--text);border-color:var(--faint)}
   main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;
     grid-template-columns:repeat(2,minmax(0,1fr))}
   @media (max-width:860px){main{grid-template-columns:1fr}}
@@ -246,6 +248,9 @@
   <select class="tiersel" id="tierSel" aria-label="기준 티어"></select>
   <span class="id" id="rid"></span>
   <a class="back" href="/" data-en="Back to picks">추천 화면으로</a>
+  <a class="bug" href="https://kygmin.com/playhouse/picknote/" target="_blank" rel="noopener"
+     title="버그 제보 페이지를 새 탭으로 엽니다" data-en-title="Opens the bug report page in a new tab"
+     data-en="Report bug">버그 제보</a>
 </header>
 <main id="main"><div class="empty" data-en="Loading…">불러오는 중…</div></main>
 

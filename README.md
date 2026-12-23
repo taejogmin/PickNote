@@ -11,6 +11,9 @@ give your team the best win rate in your role — and *why* (champion strength, 
 - Learned from about **3.7 million real KR ranked games** (Iron–Platinum, patches 16.15–16.24), not a tier list
 - Works with a **partial draft** — first pick, one enemy revealed, anything in between
 - Reads the client **read-only**. It never picks or bans for you, and doesn't touch spells or runes
+- The **WHAT IF** button shows two what-ifs:
+  - **My champions** — the highest and lowest teams you can build with your top 3 and champion pool in all five roles, plus your best and worst pairs.
+  - **If pros played it** — your last 20 drafts, unchanged, re-scored by a model trained on pro games plus Master+ solo queue, showing where the result would have flipped. Post-game feedback gets the same one-line verdict (the Korean voice pack adds a meme shout; English is text only).
 - The **Quiz** button opens the [draft practice quiz](https://kygmin.com/playhouse/picknote-quizzes/) in a popup: guess the winners of real matches from their drafts and try to beat the PickNote model. No install or login needed
 - Korean / English UI
 - Korea by default. If you play on another server, pick it during setup
@@ -88,6 +91,7 @@ validated on the most recent 8 days of games it never trained on.
 ## Data and privacy
 
 - **Raw match data and player information are not published.** The [web quiz](https://kygmin.com/playhouse/picknote-quizzes/) shows only the champions, result, patch and date of some matches — no names, player IDs or match IDs. The app ships the model trained on those games (aggregate values); everyone collects games with their own key.
+- Pro match data for *If pros played it* comes from [Oracle's Elixir](https://oracleselixir.com). The app ships only the champion-strength values trained on those games and Master+ solo queue (`models/pro.*`, aggregate values).
 - Collected games stay in `data/` on your PC.
 - *My record* stays in `data/me.db` on your PC. Other players' names and IDs are removed before saving; teammates are kept only as a salted hash so repeat duos can be recognized.
 - Your API key stays in `.env` on your PC and is only sent to Riot.

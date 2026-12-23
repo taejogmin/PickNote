@@ -1,0 +1,15 @@
+{
+ "pro_games": 31615,
+ "apex_games": 108190,
+ "apex_weight": 4.0,
+ "years": [
+  2024,
+  2025,
+  2026
+ ],
+ "eval_auc": 0.5346,
+ "eval_games": 3162,
+ "eval_from": "2026-08-01",
+ "side": -0.0237,
+ "trained_at": "2026-12-23 17:24"
+}

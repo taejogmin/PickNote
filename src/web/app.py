@@ -22,6 +22,7 @@ from src.data.champions import load as load_champions
 from src import region as rg
 from src.i18n import L, default_lang
 from src.model import mine
+from src.model import whatif as whatif_model
 
 ROOT = Path(__file__).resolve().parents[2]
 STATIC = Path(__file__).resolve().parent / "static"
@@ -245,6 +246,69 @@ def _with_my_record(out: dict, role: str, enemy: dict | None = None, ally: dict 
             rows.append({"kind": kind, "champs": champs, "games": n, "wins": w, "winrate": pct(n, w)})
         out["myLane"] = {"roleGames": rn, "roleWinrate": pct(rn, rw), "rows": rows}
     return out
+
+
+# ---------------------------------------------------------------- WHAT IF
+# ① 내 챔피언 조합 — 다섯 자리를 모두 내 챔피언(모스트 3 + 풀)으로 채운 조합을 평균 팀 상대로 매긴다
+# ② 프로였다면 — 내 최근 20판을 같은 밴픽 그대로 프로 모델(src/model/pro.py)로 다시 매긴다
+
+class WhatIfRequest(BaseModel):
+    pool: dict[str, list[int]] = {}   # 화면에 저장된 내 챔피언 풀 (자리 → 챔피언)
+    iron: bool = False
+
+
+def _champs_meta(ids) -> dict:
+    champs = _champ_data["champions"]
+    return {str(c): {"name": champs[c]["name"], "en": champs[c]["en"], "image": champs[c]["image"]}
+            for c in ids if c in champs}
+
+
+@app.get("/whatif")
+def whatif_page():
+    return _page("whatif.html")
+
+
+@app.post("/api/whatif")
+def whatif(req: WhatIfRequest):
+    if _mock:
+        return {"available": False, "reason": "nomodel"}
+    record = mine.record() if mine.available() else {}
+    cands = whatif_model.candidates(record, req.pool)
+    if not any(cands.values()):
+        return {"available": False, "reason": "empty"}
+    tier = _recommender.tier_index("IRON" if req.iron and _iron_only() else "SILVER")
+    out = whatif_model.evaluate(_recommender, cands, tier)
+    out["version"] = _champ_data["version"]
+    out["champions_meta"] = _champs_meta({r["championId"] for rows in cands.values() for r in rows})
+    return out
+
+
+@app.get("/api/whatif/pro")
+def whatif_pro():
+    from src.model import pro
+    from src.model.fm import sigmoid
+    pm = pro.get()
+    if pm is None:
+        return {"available": False, "reason": "nomodel"}
+    if not mine.available():
+        return {"available": False, "reason": "nogames"}
+    gs = [g for g in mine.games() if g.full][-20:][::-1]
+    if not gs:
+        return {"available": False, "reason": "nogames"}
+    model_wr = sigmoid(mine.my_logits(_recommender, gs)[0]) if _recommender is not None else None
+    rows = []
+    for i, g in enumerate(gs):
+        other = 200 if g.team == 100 else 100
+        rows.append({
+            "matchId": g.match_id, "created": g.created_ms, "minutes": g.duration_s // 60,
+            "champion": g.champion, "position": g.position, "win": bool(g.win),
+            "ally": g.lineup[g.team], "enemy": g.lineup[other],
+            "pro": pro.verdict(pm, g.lineup[g.team], g.lineup[other], bool(g.win)),
+            "model": None if model_wr is None else round(float(model_wr[i]) * 100, 1),
+        })
+    used = {c for r in rows for side in ("ally", "enemy") for c in r[side].values()}
+    return {"available": True, "games": rows, "meta": pm.meta, "version": _champ_data["version"],
+            "champions_meta": _champs_meta(used)}
 
 
 # ---------------------------------------------------------------- 내 기록

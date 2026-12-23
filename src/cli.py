@@ -468,6 +468,36 @@ def pull_official_benchmark() -> None:
     print(L(f"  내 기록 기준을 새것으로 바꿨습니다 ({made})", f"  Updated the My record baseline ({made})"))
 
 
+def pull_official_pro() -> None:
+    """프로였다면(WHAT IF)의 프로 모델(models/pro.*)을 이 버전 것으로 맞춘다. 각자 학습하는 모델이 아니라 늘 공식본을 쓴다.
+    apply_release는 models/를 건드리지 않아서 여기서 받는다. 학습 시각이 같거나 더 새것이면 그대로 둔다."""
+    base = f"https://raw.githubusercontent.com/{REPO}/v{version()}/models/"
+    local = ROOT / "models"
+    try:
+        r = requests.get(base + "pro.json", timeout=30)
+        r.raise_for_status()
+        made = r.json().get("trained_at", "")
+    except (requests.RequestException, ValueError):
+        print(L("  프로 모델을 확인하지 못했습니다. 건너뜁니다.", "  Couldn't check the pro model. Skipping."))
+        return
+    try:
+        mine = json.loads((local / "pro.json").read_text(encoding="utf-8")).get("trained_at", "")
+    except (OSError, ValueError):
+        mine = ""
+    if made <= mine and (local / "pro.npz").exists():     # "2026-12-23 17:24" 꼴이라 글자 비교가 곧 시각 비교
+        return
+    try:
+        npz = requests.get(base + "pro.npz", timeout=120)
+        npz.raise_for_status()
+    except requests.RequestException:
+        print(L("  프로 모델을 받지 못했습니다. 건너뜁니다.", "  Couldn't download the pro model. Skipping."))
+        return
+    local.mkdir(parents=True, exist_ok=True)
+    (local / "pro.npz").write_bytes(npz.content)
+    (local / "pro.json").write_bytes(r.content)
+    print(L(f"  프로 모델을 받았습니다 ({made})", f"  Got the pro model ({made})"))
+
+
 # ---------------------------------------------------------------- 음성 팩
 # 음성 클립은 저장소에 넣지 않고 릴리스에 voice-<언어>.zip 으로 따로 올린다 (기본 PickNote를 가볍게).
 # zip 안의 폴더 하나가 목소리 하나다 (ko · en — 나중에 같은 언어 목소리를 더 넣으면 ko_b 처럼). data/voice/<목소리>/ 에 풀고, 어느 파일을 받았는지 <언어>.pack 에 적어 둔다.
@@ -648,6 +678,7 @@ def cmd_update(args) -> None:
     before = model_meta().get("trained_at")
     pull_official_model()
     pull_official_benchmark()
+    pull_official_pro()
     pull_voice_pack(ask_first=False)
     retrain, why = needs_retrain()
     print(f"  {why}")

@@ -167,9 +167,33 @@ def build(lcu, game_id: int, my_role: str, games_of, lang: str | None = None) ->
     r.pop("all", None)
     r.pop("fights", None)
     dur = m["info"].get("gameDuration", 0)
-    r["say"] = voice_ids(r)
+    r["pro"] = _pro(m, pid)
+    # 프로였다면 — 한국어 목소리 묶음에만 밈 클립이 있다 (영어 묶음에는 없어서 화면이 걸러 낸다)
+    lead = [] if not r["pro"] else ["pg_pro_win" if r["pro"]["win"] else "pg_pro_lose"]
+    r["say"] = lead + voice_ids(r)
     r.update(available=True, gameId=game_id, source=src, min=int(dur // 1000 // 60 if dur > 100_000 else dur // 60))
     return r
+
+
+def _pro(m: dict, pid: int) -> dict | None:
+    """프로였다면 — 같은 밴픽을 프로 모델(src/model/pro.py)로 매긴 우리 팀 승률. 다섯 자리가 다 안 맞으면 없음."""
+    from src.model import pro
+    pm = pro.get()
+    if pm is None:
+        return None
+    people = m["info"]["participants"]
+    me = next((p for p in people if p["participantId"] == pid), None)
+    if not me:
+        return None
+    teams: dict[int, dict] = {}
+    for p in people:
+        if p.get("teamPosition") in POSITIONS:
+            teams.setdefault(p["teamId"], {})[p["teamPosition"]] = p["championId"]
+    mine = teams.get(me["teamId"], {})
+    theirs = next((v for k, v in teams.items() if k != me["teamId"]), {})
+    if len(mine) != 5 or len(theirs) != 5:
+        return None
+    return pro.verdict(pm, mine, theirs, bool(me.get("win")))
 
 
 def voice_ids(r: dict) -> list[str]:

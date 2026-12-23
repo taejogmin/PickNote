@@ -339,6 +339,11 @@
   </div>
   <!-- 내 경기 기록이 있을 때만 보인다. 새 탭 — 밴픽판을 잃지 않게 -->
   <a class="ghost" id="openme" href="/me" target="_blank" hidden data-en="My stats">내 기록</a>
+  <!-- 드래프트 연습 퀴즈 (kygmin.com). 팝업 창으로 — 밴픽판을 잃지 않게. 주소에 사용자 정보를 붙이지 않는다.
+       팝업이 막히면 링크 그대로 새 탭으로 열린다 -->
+  <a class="ghost" id="openquiz" href="https://kygmin.com/playhouse/picknote-quizzes/" target="_blank" rel="noopener"
+     title="드래프트 연습 퀴즈 — 팝업 창으로 엽니다" data-en-title="Draft practice quiz — opens in a popup window"
+     data-en="Quiz">퀴즈</a>
   <!-- 버그 제보 — 공개 사이트의 PickNote 페이지로. 새 탭 — 밴픽판을 잃지 않게 -->
   <a class="ghost" id="reportbug" href="https://kygmin.com/playhouse/picknote/" target="_blank" rel="noopener"
      title="버그 제보 페이지를 새 탭으로 엽니다" data-en-title="Opens the bug report page in a new tab"
@@ -943,6 +948,14 @@ function renderGoalBar(){
 
 // ---------------------------------------------------------- 친구 알림
 // 같이 큐를 잡은 파티원 중 같이 한 판이 5판 넘는 사람. 이름은 화면에만, 음성은 승률만 (하루에 한 번, 같은 친구 묶음마다)
+// 퀴즈 팝업. 이름을 정해 두어 여러 번 눌러도 창 하나만 쓴다
+document.getElementById("openquiz").addEventListener("click", e => {
+  const W = Math.min(1180, screen.availWidth - 40), H = Math.min(900, screen.availHeight - 60);
+  const left = Math.max(0, Math.round((screen.availWidth - W) / 2)), top = Math.max(0, Math.round((screen.availHeight - H) / 2));
+  const w = window.open(e.currentTarget.href, "picknote-quiz", `popup,width=${W},height=${H},left=${left},top=${top}`);
+  if(w){ e.preventDefault(); try{ w.opener = null; }catch{} w.focus(); }
+});
+
 const FRIEND_MIN = 5;
 async function loadFriends(){
   const bar = document.getElementById("friendbar");

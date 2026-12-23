@@ -11,6 +11,7 @@ give your team the best win rate in your role — and *why* (champion strength, 
 - Learned from about **3.7 million real KR ranked games** (Iron–Platinum, patches 16.15–16.24), not a tier list
 - Works with a **partial draft** — first pick, one enemy revealed, anything in between
 - Reads the client **read-only**. It never picks or bans for you, and doesn't touch spells or runes
+- The **Quiz** button opens the [draft practice quiz](https://kygmin.com/playhouse/picknote-quizzes/) in a popup: guess the winners of real matches from their drafts and try to beat the PickNote model. No install or login needed
 - Korean / English UI
 - Korea by default. If you play on another server, pick it during setup
 
@@ -55,7 +56,7 @@ Run `Update.cmd` now and then. It:
 2. **retrains** once you've collected enough games — if the new model scores worse than the current one, the current one is kept,
 3. downloads new games for the accounts in `my_accounts.txt`.
 
-**When does it retrain?** Collected games aren't shared (see *Data and privacy*), so you start with the bundled model.
+**When does it retrain?** Raw match data isn't shared (see *Data and privacy*), so you start with the bundled model.
 Once you've collected **300,000 games** it trains on them for the first time, then again every 30,000 new games (10,000 on a new patch).
 A development key collects about 50,000 games a day.
 
@@ -86,7 +87,7 @@ validated on the most recent 8 days of games it never trained on.
 
 ## Data and privacy
 
-- **Collected match data is not published.** Riot's API terms don't allow passing game data on to others. Only the model trained on those games (aggregate values) is shared; everyone collects games with their own key.
+- **Raw match data and player information are not published.** The [web quiz](https://kygmin.com/playhouse/picknote-quizzes/) shows only the champions, result, patch and date of some matches — no names, player IDs or match IDs. The app ships the model trained on those games (aggregate values); everyone collects games with their own key.
 - Collected games stay in `data/` on your PC.
 - *My record* stays in `data/me.db` on your PC. Other players' names and IDs are removed before saving; teammates are kept only as a salted hash so repeat duos can be recognized.
 - Your API key stays in `.env` on your PC and is only sent to Riot.

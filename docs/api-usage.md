@@ -29,7 +29,7 @@ PickNote가 어디에 무엇을 요청하는지 전부 적은 목록. Riot 개�
 | `asia` `/riot/account/v1/accounts/by-riot-id/{gameName}/{tagLine}` | 내 기록 — 사용자가 `my_accounts.txt`에 적은 자기 Riot ID를 찾는다 |
 
 - 개발용 키 한도(초당 20회 · 2분 100회)보다 낮게 스스로 속도를 맞춘다.
-- 수집한 경기는 사용자 PC의 `data/matches.db`에만 저장되고 어디에도 올리지 않는다. 플레이어 puuid는 다음 매치 ID를 찾는 데만 쓴다.
+- 수집한 경기는 사용자 PC의 `data/matches.db`에만 저장되고 어디에도 올리지 않는다. (웹 퀴즈에 나오는 경기는 만든 사람이 모은 경기에서 챔피언 조합, 승패, 패치, 날짜만 뽑은 것이다.) 플레이어 puuid는 다음 매치 ID를 찾는 데만 쓴다.
 - 내 기록에서 다른 플레이어의 이름 · 태그 · puuid는 저장하기 전에 지운다.
 
 ## 그 밖

@@ -299,6 +299,21 @@
   .poolfill[hidden]{display:none}
   .poolfill .ghost{color:var(--gold);border-color:#5a4a2a}
   a.ghost{text-decoration:none}
+  /* 운에 맡기기 — 챔피언 칸 아래 */
+  .lucky{margin-top:16px;display:flex;flex-direction:column;align-items:center;gap:12px}
+  .luckybtn{border:1px solid #5a4a2a;border-radius:999px;padding:9px 22px;font-size:14px;font-weight:600;color:var(--gold);background:var(--panel)}
+  .luckybtn:hover{background:var(--panel2);border-color:var(--gold)}
+  .luckybtn:disabled{opacity:.6;cursor:default}
+  .luckybox{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px 16px;width:100%;max-width:460px}
+  .luckybox[hidden]{display:none}
+  .luckybox img{width:56px;height:56px;border-radius:10px;background:var(--panel2);flex:0 0 56px}
+  .luckybox.spin img{opacity:.75}
+  .luckybox.done img{outline:2px solid var(--gold);outline-offset:2px}
+  .luckybox .t{flex:1;min-width:0}
+  .luckybox .k{color:var(--faint);font-size:11.5px}
+  .luckybox .nm{font-size:17px;font-weight:700}
+  .luckybox .w{color:var(--dim);font-size:12.5px}
+  .luckybox .w b.up{color:var(--good)} .luckybox .w b.down{color:var(--bad)}
   /* 음성 브리핑 */
   .voice{display:flex;align-items:center;gap:6px}
   .voice button[aria-pressed=true]{color:var(--gold);border-color:#5a4a2a}
@@ -378,6 +393,13 @@
       <div class="posfilter" id="posfilter" role="group" aria-label="포지션 필터" hidden></div>
       <div class="grid" id="grid"></div>
       <div class="bans" id="bans"></div>
+    </div>
+
+    <!-- 운에 맡기기 — 추천이 아니라 순수한 뽑기 -->
+    <div class="lucky">
+      <button class="luckybtn" id="luckybtn" title="내 자리에서 쓰이는 챔피언 중 하나를 똑같은 확률로 뽑습니다"
+              data-en="🎲 I'm Feeling Lucky" data-en-title="Picks one champion used in your role, every one equally likely">🎲 오늘은 운에 맡긴다</button>
+      <div class="luckybox" id="luckybox" aria-live="polite" hidden></div>
     </div>
   </section>
 
@@ -1094,6 +1116,7 @@ function voiceLoading(LD){
 
 async function refresh(){
   renderGoalBar();
+  luckyRate();
   try{
     const res = await fetch("/api/recommend", {
       method:"POST", headers:{"Content-Type":"application/json"},
@@ -1111,6 +1134,78 @@ async function refresh(){
     renderRecs(data);
     voiceOnData(data);
   }catch{ renderRecs(null); }
+}
+
+/* ------------------------------------------------------------------ 운에 맡기기
+   내 자리에서 쓰이는 챔피언(포지션 필터와 같은 기준) 중 하나를 똑같은 확률로 뽑는다. 승률은 뽑기에 쓰지 않고 결과에만 보인다. */
+const lucky = {id: 0, role: "", spin: false, seq: 0, row: null, failed: false};
+function luckyPool(){
+  const used = new Set([...Object.values(state.ally), ...Object.values(state.enemy), ...state.bans, state.myPick]);
+  return Object.keys(state.champions).map(Number).filter(id => !used.has(id) && inPosition(id, state.myRole));
+}
+const luckyDraw = pool => pool[Math.floor(Math.random() * pool.length)];
+function luckyClear(){
+  Object.assign(lucky, {id: 0, role: "", spin: false, row: null, failed: false});
+  lucky.seq++;                                   // 돌고 있던 뽑기와 늦게 온 응답을 버린다
+  renderLucky();
+}
+function renderLucky(){
+  const box = document.getElementById("luckybox"), btn = document.getElementById("luckybtn");
+  btn.disabled = lucky.spin;
+  btn.textContent = lucky.id && !lucky.spin ? L("🎲 다시 뽑기", "🎲 Roll again") : L("🎲 오늘은 운에 맡긴다", "🎲 I'm Feeling Lucky");
+  box.hidden = !lucky.id;
+  if(!lucky.id) return;
+  box.className = "luckybox " + (lucky.spin ? "spin" : "done");
+  const r = lucky.row, gone = !lucky.spin && !luckyPool().includes(lucky.id) && lucky.id !== state.myPick;
+  const line = lucky.spin ? L("두구두구…", "Rolling…")
+    : gone ? L("이미 밴되거나 뽑혔습니다", "Already banned or picked")
+    : r ? `${L("지금 조합 예상 승률", "Win rate in this draft")} <b class="${r.winrate >= 50 ? "up" : "down"}">${r.winrate.toFixed(1)}%</b>`
+    : lucky.failed ? L("승률을 불러오지 못했습니다", "Couldn't load the win rate") : L("승률 계산 중", "Calculating win rate");
+  const inCand = state.candidates.includes(lucky.id);
+  box.innerHTML = `<img src="${portrait(lucky.id)}" alt="">
+    <div class="t"><div class="k">${L(`오늘의 ${roleKo(lucky.role)} 챔피언 · 추천이 아닌 무작위 뽑기`, `Random ${roleKo(lucky.role)} champion · not a recommendation`)}</div>
+      <div class="nm">${lucky.spin ? "?" : nameOf(lucky.id)}</div><div class="w">${line}</div></div>
+    ${lucky.spin || gone || inCand || state.candidates.length >= 4 ? "" : `<button class="ghost" id="luckyadd">${L("고민에 넣기", "Add to candidates")}</button>`}`;
+}
+async function luckyRoll(){
+  if(lucky.spin) return;
+  const seq = ++lucky.seq, reel = luckyPool();
+  if(!reel.length) return;
+  Object.assign(lucky, {role: state.myRole, spin: true, row: null, failed: false});
+  // 초상화가 점점 느려지다 멈춘다. 움직임을 줄이라고 해 둔 컴퓨터에서는 바로 보여 준다
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const frames = still ? [] : Array.from({length: 14}, () => luckyDraw(reel));
+  frames.forEach(id => { new Image().src = portrait(id); });
+  for(let i = 0; i < frames.length; i++){
+    lucky.id = frames[i]; renderLucky();
+    if(!i) document.getElementById("luckybox").scrollIntoView({block: "nearest"});   // 노트북 화면에서는 결과가 아래로 잘린다
+    await new Promise(r => setTimeout(r, 50 + i * i * 1.3));
+    if(seq !== lucky.seq) return;
+  }
+  const pool = luckyPool();                      // 도는 사이 밴됐을 수 있어 멈출 때 뽑는다
+  if(!pool.length) return luckyClear();
+  lucky.id = luckyDraw(pool); lucky.spin = false;
+  luckyRate();
+  document.getElementById("luckybox").scrollIntoView({block: "nearest"});
+}
+/** 뽑힌 챔피언의 승률 — 판이 바뀔 때마다 다시 잰다 (refresh 가 부른다) */
+async function luckyRate(){
+  if(lucky.id && lucky.role !== state.myRole) return luckyClear();
+  renderLucky();
+  if(!lucky.id || lucky.spin) return;
+  const seq = ++lucky.seq;
+  let row = null;
+  try{
+    const d = await fetch("/api/recommend", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({role: state.myRole, tier: state.tier, ally: state.ally, enemy: state.enemy,
+                            bans: state.bans, pool: [], candidates: [lucky.id]})
+    }).then(r => r.json());
+    row = d.candidates?.find(r => r.championId === lucky.id) ?? null;
+  }catch{}
+  if(seq !== lucky.seq) return;
+  lucky.row = row; lucky.failed = !row;
+  renderLucky();
 }
 
 /* ------------------------------------------------------------------ 픽 */
@@ -1166,6 +1261,7 @@ function resetDraft(){
   state.banMode = false;
   state.fixed = {ally: new Set(), enemy: new Set()};
   state.slotMeta = {ally: {}, enemy: {}};
+  luckyClear();
   goMine();
 }
 
@@ -1424,6 +1520,11 @@ document.addEventListener("click", e => {
   if(drop){
     const id = Number(drop.dataset.dropcand);
     state.candidates = state.candidates.filter(x => x !== id);
+    renderBoard(); renderGrid(); refresh(); return;
+  }
+  if(t.closest("#luckybtn")) return luckyRoll();
+  if(t.closest("#luckyadd")){
+    if(state.candidates.length < 4 && !state.candidates.includes(lucky.id)) state.candidates.push(lucky.id);
     renderBoard(); renderGrid(); refresh(); return;
   }
   if(t.closest("#reset")){

@@ -14,6 +14,7 @@ give your team the best win rate in your role — and *why* (champion strength, 
 - The **WHAT IF** button shows two what-ifs:
   - **My champions** — the highest and lowest teams you can build with your top 3 and champion pool in all five roles, plus your best and worst pairs.
   - **If pros played it** — your last 20 drafts, unchanged, re-scored by a model trained on pro games plus Master+ solo queue, showing where the result would have flipped. Post-game feedback gets the same one-line verdict (the Korean voice pack adds a meme shout; English is text only).
+- The **🎲 I'm Feeling Lucky** button under the champion grid draws one champion used in your role at random. Every champion is equally likely — it's for fun, not a recommendation — and the win rate in the current draft is shown next to it
 - The **Quiz** button opens the [draft practice quiz](https://kygmin.com/playhouse/picknote-quizzes/) in a popup: guess the winners of real matches from their drafts and try to beat the PickNote model. No install or login needed
 - Korean / English UI
 - Korea by default. If you play on another server, pick it during setup
